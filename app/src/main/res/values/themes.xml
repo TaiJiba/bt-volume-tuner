@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.VolumeTuner" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/tuner_primary</item>
+        <item name="colorOnPrimary">@color/tuner_on_primary</item>
+        <item name="colorPrimaryContainer">@color/tuner_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/tuner_on_primary_container</item>
+        <item name="colorSecondary">@color/tuner_secondary</item>
+        <item name="colorOnSecondary">@color/tuner_on_secondary</item>
+        <item name="colorSecondaryContainer">@color/tuner_secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/tuner_on_secondary_container</item>
+
+        <item name="android:colorBackground">@color/tuner_surface</item>
+        <item name="colorOnBackground">@color/tuner_on_surface</item>
+        <item name="colorSurface">@color/tuner_surface</item>
+        <item name="colorOnSurface">@color/tuner_on_surface</item>
+        <item name="colorSurfaceContainerLow">@color/tuner_surface_container_low</item>
+        <item name="colorSurfaceContainer">@color/tuner_surface_container</item>
+        <item name="colorSurfaceContainerHigh">@color/tuner_surface_container_high</item>
+        <item name="colorSurfaceContainerHighest">@color/tuner_surface_container_highest</item>
+        <item name="colorSurfaceVariant">@color/tuner_surface_variant</item>
+        <item name="colorOnSurfaceVariant">@color/tuner_on_surface_variant</item>
+        <item name="colorOutline">@color/tuner_outline</item>
+        <item name="colorOutlineVariant">@color/tuner_outline_variant</item>
+
+        <item name="android:windowBackground">@color/tuner_surface</item>
+        <item name="android:statusBarColor">@color/tuner_surface</item>
+        <item name="android:navigationBarColor">@color/tuner_surface</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="materialButtonStyle">@style/Widget.VolumeTuner.Button</item>
+        <item name="materialCardViewStyle">@style/Widget.VolumeTuner.Card</item>
+    </style>
+
+    <style name="Widget.VolumeTuner.Button" parent="Widget.Material3.Button">
+        <item name="android:minHeight">48dp</item>
+        <item name="cornerRadius">16dp</item>
+    </style>
+
+    <style name="Widget.VolumeTuner.Card" parent="Widget.Material3.CardView.Outlined">
+        <item name="cardBackgroundColor">?attr/colorSurfaceContainer</item>
+        <item name="strokeColor">?attr/colorOutlineVariant</item>
+        <item name="cardCornerRadius">16dp</item>
+    </style>
+</resources>

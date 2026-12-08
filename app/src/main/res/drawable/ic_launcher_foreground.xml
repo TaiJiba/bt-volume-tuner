@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="@color/tuner_on_primary_container"
+        android:pathData="M32,47h8l11,-10q2,-2 2,1v32q0,3 -2,1l-11,-10h-8q-2,0 -2,-2v-10q0,-2 2,-2z" />
+    <path
+        android:strokeColor="@color/tuner_primary"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:pathData="M61,45h15 M61,54h10 M61,63h5" />
+</vector>

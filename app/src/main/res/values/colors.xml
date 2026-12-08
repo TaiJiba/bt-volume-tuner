@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="tuner_primary">#83D5C1</color>
+    <color name="tuner_on_primary">#00382E</color>
+    <color name="tuner_primary_container">#104E42</color>
+    <color name="tuner_on_primary_container">#ADF2DF</color>
+
+    <color name="tuner_secondary">#B0C9DE</color>
+    <color name="tuner_on_secondary">#173346</color>
+    <color name="tuner_secondary_container">#30495C</color>
+    <color name="tuner_on_secondary_container">#CDE7FC</color>
+
+    <color name="tuner_surface">#101516</color>
+    <color name="tuner_surface_container_low">#161C1D</color>
+    <color name="tuner_surface_container">#1C2223</color>
+    <color name="tuner_surface_container_high">#262D2E</color>
+    <color name="tuner_surface_container_highest">#313839</color>
+    <color name="tuner_on_surface">#DCE4E3</color>
+    <color name="tuner_surface_variant">#3C4947</color>
+    <color name="tuner_on_surface_variant">#B9C8C5</color>
+    <color name="tuner_outline">#889794</color>
+    <color name="tuner_outline_variant">#404D4B</color>
+</resources>
