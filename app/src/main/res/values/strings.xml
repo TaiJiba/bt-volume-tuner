@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BT Volume Tuner</string>
+    <string name="tuner_tile_label">Fine volume</string>
+    <string name="tuner_tile_description">%1$s, %2$s, %3$s</string>
+    <string name="tuner_start_failed">Could not start fine volume. Open BT Volume Tuner to try again.</string>
+    <string name="tuner_channel_name">Fine volume controls</string>
+    <string name="tuner_channel_description">Current attenuation and controls for the listening session</string>
+    <string name="tuner_starting">Starting audio controls…</string>
+    <string name="tuner_enabled">Enabled</string>
+    <string name="tuner_paused">Paused</string>
+    <string name="tuner_no_bluetooth">No Bluetooth output</string>
+    <string name="tuner_engine_dynamics">Dynamics Processing</string>
+    <string name="tuner_engine_equalizer">Equalizer fallback</string>
+    <string name="tuner_engine_unavailable">No audio effect</string>
+    <string name="tuner_db">%1$.1f dB</string>
+    <string name="tuner_db_unknown">Unknown dB</string>
+    <string name="tuner_notification_title">%1$s · %2$s</string>
+    <string name="tuner_notification_route">%1$s · %2$s</string>
+    <string name="tuner_notification_target">%1$s\nConfigured target: %2$s</string>
+    <string name="tuner_action_quieter">−3 dB</string>
+    <string name="tuner_action_louder">+3 dB</string>
+    <string name="tuner_action_more">More controls</string>
+    <string name="tuner_back_hint">Tap for volume controls</string>
+    <string name="tuner_action_enable">Enable</string>
+    <string name="tuner_action_pause">Pause</string>
+    <string name="tuner_action_reset">Reset to 0 dB</string>
+    <string name="tuner_action_stop">Stop</string>
+</resources>
