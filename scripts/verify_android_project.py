@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Iterable
 
@@ -44,6 +45,44 @@ def java_sources(relative_root: str) -> list[Path]:
     if not source_root.is_dir():
         return []
     return sorted(source_root.rglob("*.java"), key=lambda path: path.as_posix())
+
+
+def resource_string_keys(relative_path: str) -> set[str]:
+    path = require_file(relative_path)
+    try:
+        root = ET.parse(path).getroot()
+    except ET.ParseError as error:
+        raise VerificationError(f"Unable to parse {relative_path}: {error}") from error
+    return {
+        element.attrib["name"]
+        for element in root.findall("string")
+        if "name" in element.attrib
+    }
+
+
+def verify_localization_parity() -> None:
+    english = resource_string_keys("app/src/main/res/values/strings.xml")
+    chinese = resource_string_keys("app/src/main/res/values-zh-rCN/strings.xml")
+    if english != chinese:
+        missing_in_chinese = sorted(english - chinese)
+        missing_in_english = sorted(chinese - english)
+        raise VerificationError(
+            "String resource key mismatch between locales. "
+            f"Missing in zh-rCN: {missing_in_chinese}; missing in values: {missing_in_english}"
+        )
+
+
+def verify_ci_workflow() -> None:
+    workflow = require_file(".github/workflows/android-ci.yml")
+    require_patterns(workflow, (
+        ("GitHub Actions checkout", r"actions/checkout@v\d+"),
+        ("JDK 17 setup", r"actions/setup-java@v\d+[\s\S]*java-version:\s*['\"]?17"),
+        ("Gradle setup", r"gradle/actions/setup-gradle@v\d+"),
+        ("core test command", r"python\s+scripts/run_core_tests\.py"),
+        ("full project verification command", r"python\s+scripts/verify_android_project\.py\s+--stage\s+full"),
+        ("Gradle check and debug APK build", r"(?:gradlew|gradle)\s+check\s+assembleDebug"),
+        ("debug APK artifact upload", r"actions/upload-artifact@v\d+[\s\S]*app-debug\.apk"),
+    ))
 
 
 def verify_scaffold() -> None:
@@ -109,6 +148,9 @@ def verify_stage(stage: str) -> None:
     if stage in ("service", "full"):
         if not java_sources("app/src/main/java"):
             raise VerificationError("Service stage requires Java source under app/src/main/java")
+    if stage == "full":
+        verify_ci_workflow()
+        verify_localization_parity()
 
 
 def main() -> int:
