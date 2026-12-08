@@ -100,6 +100,61 @@ public final class CoreTestSuite {
         TestAssert.assertThrows(IllegalArgumentException.class, () -> curve.gainToStep(Double.NaN));
     }
 
+    private static void equalizerLevelMapping() {
+        EqualizerLevelMapper.Mapping sixDb = EqualizerLevelMapper.map(-6.0, (short) -1500, (short) 1500);
+        TestAssert.assertEquals(-600, sixDb.getLevelMb());
+        TestAssert.assertEquals(-6.0, sixDb.getAppliedDb(), 0.0);
+        TestAssert.assertEquals(0.0, sixDb.getResidualDb(), 0.0);
+
+        EqualizerLevelMapper.Mapping belowRange = EqualizerLevelMapper.map(
+                -30.0, (short) -1500, (short) 1500);
+        TestAssert.assertEquals(-1500, belowRange.getLevelMb());
+        TestAssert.assertEquals(-15.0, belowRange.getAppliedDb(), 0.0);
+        TestAssert.assertEquals(-15.0, belowRange.getResidualDb(), 0.0);
+
+        EqualizerLevelMapper.Mapping rounded = EqualizerLevelMapper.map(
+                -1.234, (short) -1500, (short) 1500);
+        TestAssert.assertEquals(-123, rounded.getLevelMb());
+        TestAssert.assertEquals(-0.004, rounded.getResidualDb(), 1e-12);
+        TestAssert.assertThrows(IllegalArgumentException.class,
+                () -> EqualizerLevelMapper.map(-6.0, (short) 100, (short) -100));
+        TestAssert.assertThrows(IllegalArgumentException.class,
+                () -> EqualizerLevelMapper.map(Double.NaN, (short) -1500, (short) 1500));
+    }
+
+    private static void gainRamps() {
+        GainRamp ramp = new GainRamp(1.0, 0.1, 100, 10);
+        TestAssert.assertEquals(1.0, ramp.valueAt(0), 0.0);
+        TestAssert.assertEquals(0.55, ramp.valueAt(50), 1e-12);
+        TestAssert.assertEquals(0.1, ramp.valueAt(100), 0.0);
+        TestAssert.assertEquals(1.0, ramp.valueAt(-1), 0.0);
+        TestAssert.assertEquals(0.1, ramp.valueAt(101), 0.0);
+
+        double[] samples = ramp.getSampleValues();
+        TestAssert.assertEquals(11, samples.length);
+        for (int index = 1; index < samples.length; index++) {
+            TestAssert.assertTrue(samples[index] <= samples[index - 1],
+                    "Descending ramp must be monotonic at sample " + index);
+        }
+        TestAssert.assertEquals(0.1, samples[samples.length - 1], 0.0);
+
+        GainRamp immediate = new GainRamp(1.0, 0.1, 0, 10);
+        TestAssert.assertEquals(0.1, immediate.valueAt(0), 0.0);
+        TestAssert.assertEquals(1, immediate.getSampleValues().length);
+        TestAssert.assertEquals(0.1, immediate.getSampleValues()[0], 0.0);
+        GainRamp ascending = new GainRamp(0.1, 1.0, 20, 7);
+        double[] ascendingSamples = ascending.getSampleValues();
+        TestAssert.assertEquals(0.1, ascendingSamples[0], 0.0);
+        for (int index = 1; index < ascendingSamples.length; index++) {
+            TestAssert.assertTrue(ascendingSamples[index] >= ascendingSamples[index - 1],
+                    "Ascending ramp must be monotonic at sample " + index);
+        }
+        TestAssert.assertEquals(1.0, ascendingSamples[ascendingSamples.length - 1], 0.0);
+        TestAssert.assertThrows(IllegalArgumentException.class, () -> new GainRamp(1.0, 0.5, -1, 10));
+        TestAssert.assertThrows(IllegalArgumentException.class, () -> new GainRamp(1.0, 0.5, 10, 0));
+        TestAssert.assertThrows(IllegalArgumentException.class, () -> new GainRamp(-1.0, 0.5, 10, 1));
+    }
+
     public static void main(String[] args) {
         List<TestCase> tests = new ArrayList<>();
         tests.add(new TestCase("assertTrue accepts true", () -> TestAssert.assertTrue(true)));
@@ -118,6 +173,8 @@ public final class CoreTestSuite {
         tests.add(new TestCase("nearest audible step in dB", CoreTestSuite::nearestStep));
         tests.add(new TestCase("single audible step", CoreTestSuite::singleAudibleStep));
         tests.add(new TestCase("invalid curve inputs", CoreTestSuite::invalidCurveInputs));
+        tests.add(new TestCase("equalizer millibel mapping", CoreTestSuite::equalizerLevelMapping));
+        tests.add(new TestCase("monotonic gain ramps", CoreTestSuite::gainRamps));
 
         int failures = 0;
         for (TestCase test : tests) {
