@@ -1,0 +1,21 @@
+# Gradle
+.gradle/
+**/build/
+build/
+
+# Android local configuration
+local.properties
+
+# IDE files
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+
+# Compiled Java artifacts
+*.class
+
+# OS files
+.DS_Store
+Thumbs.db

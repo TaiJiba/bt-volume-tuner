@@ -1,0 +1,17 @@
+plugins {
+    id 'java-library'
+}
+
+group = 'com.btvolumetuner'
+version = '1.0.0'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 17
+    options.encoding = 'UTF-8'
+}
