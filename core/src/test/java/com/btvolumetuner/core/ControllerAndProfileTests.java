@@ -15,6 +15,7 @@ public final class ControllerAndProfileTests {
         lowVolumeGuardTransitions();
         masterAdjustmentsPresetsAndReset();
         equalizerCapabilityClampsTargets();
+        engineCapabilityChangesDynamicallyAfterProbeAndFallback();
         engineFailuresRemainObservableAndRecoverable();
         listenersReceiveImmutableSnapshots();
         profileCodecRoundTripsAndSkipsCorruptEntries();
@@ -187,6 +188,40 @@ public final class ControllerAndProfileTests {
                 controller.getState().getEngineCapability());
     }
 
+    private static void engineCapabilityChangesDynamicallyAfterProbeAndFallback() {
+        ProfileCodec.GlobalSettings settings = new ProfileCodec.GlobalSettings(
+                true, false, false, 0.25, -30.0);
+        MemoryStore store = new MemoryStore(ProfileCodec.encode(Map.of(), settings));
+        FakeEffect effect = new FakeEffect(EngineCapability.UNAVAILABLE);
+        VolumeTunerController controller = new VolumeTunerController(
+                effect, new FakeSystemVolume(1.0), store, () -> 1L);
+
+        // Provisional UNAVAILABLE while async probe is in flight: stays bypassed at 0 dB.
+        TestAssert.assertEquals(EngineCapability.UNAVAILABLE, controller.getState().getEngineCapability());
+        TestAssert.assertEquals(0.0, controller.getState().getAppliedAttenuationDb(), 0.0);
+
+        // Background probe attaches DynamicsProcessing -> full -30 dB target is applied.
+        effect.setCapability(EngineCapability.DYNAMICS_PROCESSING);
+        controller.onEngineCapabilityChanged();
+        TestAssert.assertEquals(EngineCapability.DYNAMICS_PROCESSING, controller.getState().getEngineCapability());
+        TestAssert.assertEquals(-30.0, effect.lastAppliedDb(), 0.0);
+        TestAssert.assertEquals(-30.0, controller.getState().getAppliedAttenuationDb(), 0.0);
+
+        // Runtime fallback to Equalizer -> clamps effective/applied attenuation to -15 dB.
+        effect.setCapability(EngineCapability.EQUALIZER_FALLBACK);
+        controller.onEngineCapabilityChanged();
+        TestAssert.assertEquals(EngineCapability.EQUALIZER_FALLBACK, controller.getState().getEngineCapability());
+        TestAssert.assertEquals(-15.0, effect.lastAppliedDb(), 0.0);
+        TestAssert.assertEquals(-15.0, controller.getState().getAppliedAttenuationDb(), 0.0);
+
+        // All engines lost -> drops cleanly to UNAVAILABLE / 0 dB.
+        effect.setCapability(EngineCapability.UNAVAILABLE);
+        controller.onEngineCapabilityChanged();
+        TestAssert.assertEquals(EngineCapability.UNAVAILABLE, controller.getState().getEngineCapability());
+        TestAssert.assertEquals(0.0, effect.lastAppliedDb(), 0.0);
+        TestAssert.assertEquals(0.0, controller.getState().getAppliedAttenuationDb(), 0.0);
+    }
+
     private static void engineFailuresRemainObservableAndRecoverable() {
         FakeEffect effect = new FakeEffect(EngineCapability.DYNAMICS_PROCESSING);
         VolumeTunerController controller = new VolumeTunerController(
@@ -266,11 +301,15 @@ public final class ControllerAndProfileTests {
     }
 
     private static final class FakeEffect implements AudioEffectGateway {
-        private final EngineCapability capability;
+        private EngineCapability capability;
         private double lastApplied = Double.NaN;
         private boolean failWhenAttenuated;
 
         private FakeEffect(EngineCapability capability) {
+            this.capability = capability;
+        }
+
+        private void setCapability(EngineCapability capability) {
             this.capability = capability;
         }
 

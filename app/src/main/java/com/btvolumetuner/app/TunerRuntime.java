@@ -30,6 +30,11 @@ public final class TunerRuntime implements AutoCloseable {
         try {
             controller = new VolumeTunerController(
                     audioEffectGateway, new AndroidSystemVolumeGateway(audioManager), profileStore);
+            audioEffectGateway.setCapabilityChangedListener(() -> {
+                if (!closed) controller.onEngineCapabilityChanged();
+            });
+            // Pick up a probe that already completed before the listener was attached.
+            controller.onEngineCapabilityChanged();
             bluetoothRouteMonitor = new BluetoothAudioRouteMonitor(audioManager, device -> {
                 if (!closed) controller.onAudioDeviceChanged(device);
             });

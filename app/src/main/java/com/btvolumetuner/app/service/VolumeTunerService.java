@@ -79,9 +79,9 @@ public final class VolumeTunerService extends Service {
         // A sticky restart has a null intent. Restore saved settings, never replay a nudge or toggle.
         String action = intent == null || intent.getAction() == null ? ACTION_START : intent.getAction();
         boolean newSession = runtime == null;
-        try {
-            if (newSession) {
-                // Meet the FGS deadline before TunerRuntime's synchronous initial engine probe.
+        if (newSession) {
+            try {
+                // Meet the FGS deadline immediately; runtime initialization is non-blocking.
                 Notification initial = notifications.startingNotification();
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                     startForeground(TunerNotificationHelper.NOTIFICATION_ID, initial,
@@ -93,7 +93,14 @@ public final class VolumeTunerService extends Service {
                 runtime = app().acquireRuntime();
                 startVolumeWatch();
                 runtime.getController().addListener(stateListener);
+            } catch (RuntimeException failure) {
+                Log.e(TAG, "Cannot start the listening session", failure);
+                stopSelfResult(startId);
+                endSession();
+                return START_NOT_STICKY;
             }
+        }
+        try {
             VolumeTunerController controller = runtime.getController();
             switch (action) {
                 // Decide on the service queue, not from the tile's last (possibly stale) render.
@@ -115,13 +122,16 @@ public final class VolumeTunerService extends Service {
                 moreControls = false;
             }
             scheduleRender();
-            return START_STICKY;
         } catch (RuntimeException failure) {
-            Log.e(TAG, "Cannot start or update the listening session", failure);
-            stopSelfResult(startId);
-            endSession();
-            return START_NOT_STICKY;
+            Log.e(TAG, "Cannot handle service command: " + action, failure);
+            if (runtime == null) {
+                stopSelfResult(startId);
+                endSession();
+                return START_NOT_STICKY;
+            }
+            scheduleRender();
         }
+        return START_STICKY;
     }
 
     private void startVolumeWatch() {

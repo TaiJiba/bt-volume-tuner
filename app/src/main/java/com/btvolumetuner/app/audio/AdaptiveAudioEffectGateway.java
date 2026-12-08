@@ -11,9 +11,6 @@ import com.btvolumetuner.core.AudioMath;
 import com.btvolumetuner.core.EngineCapability;
 import com.btvolumetuner.core.GainRamp;
 
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.FutureTask;
-
 /** Owns the platform effects and performs gain changes on a dedicated looper. */
 public final class AdaptiveAudioEffectGateway implements AudioEffectGateway, AutoCloseable {
     private static final String TAG = "AdaptiveAudioEffect";
@@ -25,9 +22,9 @@ public final class AdaptiveAudioEffectGateway implements AudioEffectGateway, Aut
 
     private final Object lifecycleLock = new Object();
     private final Handler audioHandler;
-    private final FutureTask<Void> initialProbe = new FutureTask<>(this::initialize, null);
     private final Runnable updateTarget = this::updateTarget;
     private volatile EngineCapability capability = EngineCapability.UNAVAILABLE;
+    private volatile Runnable capabilityChangedListener;
     private volatile boolean closed;
     private double requestedDb;
 
@@ -39,7 +36,12 @@ public final class AdaptiveAudioEffectGateway implements AudioEffectGateway, Aut
 
     public AdaptiveAudioEffectGateway() {
         audioHandler = new Handler(acquireWorker().getLooper());
-        audioHandler.post(initialProbe);
+        audioHandler.post(this::initialize);
+    }
+
+    /** Registers a callback invoked whenever the active engine capability changes. */
+    public void setCapabilityChangedListener(Runnable listener) {
+        capabilityChangedListener = listener;
     }
 
     // Serialize release and attachment when the shared runtime is closed and recreated.
@@ -61,20 +63,8 @@ public final class AdaptiveAudioEffectGateway implements AudioEffectGateway, Aut
 
     @Override
     public EngineCapability getCapability() {
-        if (closed) return EngineCapability.UNAVAILABLE;
-        // The core controller reads capability synchronously at construction. Only the
-        // initial hardware probe can wait here. Gain updates never wait for the worker.
-        if (!initialProbe.isDone()) {
-            try {
-                initialProbe.get();
-            } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-                return EngineCapability.UNAVAILABLE;
-            } catch (ExecutionException failure) {
-                Log.w(TAG, "Audio effect probe failed", failure.getCause());
-                return EngineCapability.UNAVAILABLE;
-            }
-        }
+        // Non-blocking: returns UNAVAILABLE while the background probe is in flight, then
+        // notifies capabilityChangedListener when DynamicsProcessing or Equalizer attaches.
         return closed ? EngineCapability.UNAVAILABLE : capability;
     }
 
@@ -96,7 +86,7 @@ public final class AdaptiveAudioEffectGateway implements AudioEffectGateway, Aut
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             try {
                 dynamicsEngine = new DynamicsProcessingEngine();
-                capability = dynamicsEngine.getCapability();
+                updateCapability(dynamicsEngine.getCapability());
                 return;
             } catch (RuntimeException | LinkageError failure) {
                 Log.w(TAG, "Global DynamicsProcessing is unavailable", failure);
@@ -109,9 +99,30 @@ public final class AdaptiveAudioEffectGateway implements AudioEffectGateway, Aut
         if (closed || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         try {
             equalizerEngine = new EqualizerFallbackEngine();
-            capability = equalizerEngine.getCapability();
+            updateCapability(equalizerEngine.getCapability());
         } catch (RuntimeException | LinkageError failure) {
             Log.w(TAG, "Global Equalizer is unavailable", failure);
+        }
+    }
+
+    private void updateCapability(EngineCapability next) {
+        EngineCapability resolved = next == null ? EngineCapability.UNAVAILABLE : next;
+        EngineCapability previous = capability;
+        capability = resolved;
+        if (previous != resolved) {
+            notifyCapabilityChanged();
+        }
+    }
+
+    private void notifyCapabilityChanged() {
+        if (closed) return;
+        Runnable listener = capabilityChangedListener;
+        if (listener != null) {
+            try {
+                listener.run();
+            } catch (RuntimeException failure) {
+                Log.w(TAG, "Capability change listener failed", failure);
+            }
         }
     }
 
@@ -191,10 +202,16 @@ public final class AdaptiveAudioEffectGateway implements AudioEffectGateway, Aut
 
     private void onEffectFailure(Throwable failure, double targetDb) {
         Log.w(TAG, "Unable to apply attenuation with " + capability, failure);
+        EngineCapability previousCapability = capability;
         boolean tryEqualizer = dynamicsEngine != null;
         double previousDb = AudioMath.linearToDb(currentGain);
-        releaseEffects();
-        if (!tryEqualizer || closed) return;
+        if (!tryEqualizer || closed) {
+            releaseEffects(true);
+            return;
+        }
+        // Detach DynamicsProcessing quietly before attempting Equalizer fallback to avoid
+        // emitting a transient UNAVAILABLE state if Equalizer attaches immediately.
+        releaseEffects(false);
 
         attachEqualizer();
         if (equalizerEngine != null) {
@@ -203,14 +220,20 @@ public final class AdaptiveAudioEffectGateway implements AudioEffectGateway, Aut
                 startRamp(targetDb);
             } catch (RuntimeException | LinkageError fallbackFailure) {
                 Log.w(TAG, "Unable to apply attenuation with fallback Equalizer", fallbackFailure);
-                releaseEffects();
+                releaseEffects(true);
             }
+        } else if (previousCapability != EngineCapability.UNAVAILABLE) {
+            notifyCapabilityChanged();
         }
     }
 
-    private void releaseEffects() {
+    private void releaseEffects(boolean notifyCapabilityChange) {
         cancelRamp();
-        capability = EngineCapability.UNAVAILABLE;
+        if (notifyCapabilityChange) {
+            updateCapability(EngineCapability.UNAVAILABLE);
+        } else {
+            capability = EngineCapability.UNAVAILABLE;
+        }
         currentGain = 1.0;
         try {
             if (dynamicsEngine != null) dynamicsEngine.detach();
@@ -229,11 +252,11 @@ public final class AdaptiveAudioEffectGateway implements AudioEffectGateway, Aut
         synchronized (lifecycleLock) {
             if (closed) return;
             closed = true;
+            capabilityChangedListener = null;
             audioHandler.removeCallbacks(updateTarget);
-            // Keep the startup task queued so a concurrent capability query can complete.
             audioHandler.post(() -> {
                 try {
-                    releaseEffects();
+                    releaseEffects(false);
                 } finally {
                     releaseWorker();
                 }

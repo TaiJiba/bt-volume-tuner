@@ -48,13 +48,6 @@ public final class VolumeTunerController {
         this.clock = Objects.requireNonNull(clock, "clock");
 
         try {
-            EngineCapability capability = audioEffectGateway.getCapability();
-            engineCapability = capability == null ? EngineCapability.UNAVAILABLE : capability;
-        } catch (Exception failure) {
-            engineCapability = EngineCapability.UNAVAILABLE;
-            recordFailure("Unable to read audio engine capability", failure);
-        }
-        try {
             ProfileCodec.DecodedData data = ProfileCodec.decode(profileStore.load());
             settings = data.getSettings();
             profiles.putAll(data.getProfiles());
@@ -261,6 +254,16 @@ public final class VolumeTunerController {
         notifyListeners(change);
     }
 
+    /** Re-reads audio engine capability after an asynchronous probe or runtime fallback. */
+    public void onEngineCapabilityChanged() {
+        Change change;
+        synchronized (lock) {
+            beginOperationLocked();
+            change = refreshAndSnapshotLocked();
+        }
+        notifyListeners(change);
+    }
+
     private void setTargetLocked(double target) {
         if (activeDeviceId != null) {
             updateActiveProfileLocked(activeProfileEnabled, target);
@@ -307,7 +310,18 @@ public final class VolumeTunerController {
         return engineCapability.clampAttenuationDb(target);
     }
 
+    private void refreshCapabilityLocked() {
+        try {
+            EngineCapability capability = audioEffectGateway.getCapability();
+            engineCapability = capability == null ? EngineCapability.UNAVAILABLE : capability;
+        } catch (Exception failure) {
+            engineCapability = EngineCapability.UNAVAILABLE;
+            recordFailure("Unable to read audio engine capability", failure);
+        }
+    }
+
     private void refreshLocked() {
+        refreshCapabilityLocked();
         lowVolumeGuardEngaged = false;
         if (settings.isLowVolumeGuardMode()) {
             try {
