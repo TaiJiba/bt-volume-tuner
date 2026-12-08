@@ -23,6 +23,83 @@ public final class CoreTestSuite {
     private CoreTestSuite() {
     }
 
+    private static void gainConversions() {
+        TestAssert.assertEquals(0.1, AudioMath.dbToLinear(-20.0), 1e-9);
+        TestAssert.assertEquals(-6.0206, AudioMath.linearToDb(0.5), 1e-3);
+        TestAssert.assertEquals(0.0, AudioMath.dbToLinear(Double.NEGATIVE_INFINITY), 0.0);
+        TestAssert.assertEquals(Double.NEGATIVE_INFINITY, AudioMath.linearToDb(0.0), 0.0);
+        TestAssert.assertEquals(20.0, AudioMath.linearToDb(10.0), 1e-12);
+        TestAssert.assertThrows(IllegalArgumentException.class, () -> AudioMath.linearToDb(-0.1));
+        TestAssert.assertThrows(IllegalArgumentException.class, () -> AudioMath.linearToDb(Double.NaN));
+        TestAssert.assertThrows(IllegalArgumentException.class, () -> AudioMath.dbToLinear(Double.NaN));
+    }
+
+    private static void clampRanges() {
+        TestAssert.assertEquals(2, AudioMath.clamp(1, 2, 4));
+        TestAssert.assertEquals(3, AudioMath.clamp(3, 2, 4));
+        TestAssert.assertEquals(4, AudioMath.clamp(5, 2, 4));
+        TestAssert.assertEquals(-1.0, AudioMath.clamp(-2.0, -1.0, 1.0), 0.0);
+        TestAssert.assertEquals(0.5, AudioMath.clamp(0.5, -1.0, 1.0), 0.0);
+        TestAssert.assertEquals(1.0, AudioMath.clamp(2.0, -1.0, 1.0), 0.0);
+        TestAssert.assertThrows(IllegalArgumentException.class, () -> AudioMath.clamp(0, 1, 0));
+        TestAssert.assertThrows(IllegalArgumentException.class, () -> AudioMath.clamp(0.0, 1.0, 0.0));
+        TestAssert.assertThrows(IllegalArgumentException.class, () -> AudioMath.clamp(Double.NaN, 0.0, 1.0));
+    }
+
+    private static void perceptualSteps() {
+        PerceptualVolumeCurve curve = new PerceptualVolumeCurve(100, -60.0);
+        TestAssert.assertEquals(Double.NEGATIVE_INFINITY, curve.stepToDb(0), 0.0);
+        TestAssert.assertEquals(0.0, curve.stepToGain(0), 0.0);
+        TestAssert.assertEquals(0, curve.gainToStep(curve.stepToGain(0)));
+        TestAssert.assertEquals(-60.0, curve.stepToDb(1), 0.0);
+        TestAssert.assertEquals(0.001, curve.stepToGain(1), 1e-12);
+        TestAssert.assertEquals(0.0, curve.stepToDb(100), 0.0);
+        TestAssert.assertEquals(1.0, curve.stepToGain(100), 0.0);
+
+        double previousGain = 0.0;
+        for (int step = 1; step <= 100; step++) {
+            double gain = curve.stepToGain(step);
+            TestAssert.assertTrue(gain > previousGain, "Gain must increase at step " + step);
+            TestAssert.assertEquals(-60.0 + (step - 1) * 60.0 / 99, AudioMath.linearToDb(gain), 1e-9);
+            TestAssert.assertEquals(step, curve.gainToStep(gain));
+            previousGain = gain;
+        }
+    }
+
+    private static void nearestStep() {
+        PerceptualVolumeCurve curve = new PerceptualVolumeCurve(4, -60.0);
+        // Steps 2 and 3 are -40 and -20 dB. Their perceptual midpoint is -30 dB.
+        TestAssert.assertEquals(2, curve.gainToStep(AudioMath.dbToLinear(-30.1)));
+        TestAssert.assertEquals(3, curve.gainToStep(AudioMath.dbToLinear(-30.0)));
+        TestAssert.assertEquals(3, curve.gainToStep(AudioMath.dbToLinear(-29.9)));
+        TestAssert.assertEquals(1, curve.gainToStep(Double.MIN_VALUE));
+        TestAssert.assertEquals(4, curve.gainToStep(2.0));
+    }
+
+    private static void singleAudibleStep() {
+        PerceptualVolumeCurve curve = new PerceptualVolumeCurve(1, -48.0);
+        TestAssert.assertEquals(0.0, curve.stepToGain(0), 0.0);
+        TestAssert.assertEquals(1.0, curve.stepToGain(1), 0.0);
+        TestAssert.assertEquals(0, curve.gainToStep(0.0));
+        TestAssert.assertEquals(1, curve.gainToStep(0.001));
+        TestAssert.assertEquals(1, curve.gainToStep(1.0));
+    }
+
+    private static void invalidCurveInputs() {
+        TestAssert.assertThrows(IllegalArgumentException.class, () -> new PerceptualVolumeCurve(0, -60.0));
+        for (double floor : new double[] { 0.0, 1.0, Double.NaN, Double.NEGATIVE_INFINITY }) {
+            TestAssert.assertThrows(IllegalArgumentException.class, () -> new PerceptualVolumeCurve(2, floor));
+        }
+        // Such floors would coincide with mute or unity when converted to gain.
+        TestAssert.assertThrows(IllegalArgumentException.class, () -> new PerceptualVolumeCurve(4, -7000.0));
+        TestAssert.assertThrows(IllegalArgumentException.class, () -> new PerceptualVolumeCurve(4, -1e-20));
+        PerceptualVolumeCurve curve = new PerceptualVolumeCurve(2, -48.0);
+        TestAssert.assertThrows(IllegalArgumentException.class, () -> curve.stepToGain(-1));
+        TestAssert.assertThrows(IllegalArgumentException.class, () -> curve.stepToDb(3));
+        TestAssert.assertThrows(IllegalArgumentException.class, () -> curve.gainToStep(-1.0));
+        TestAssert.assertThrows(IllegalArgumentException.class, () -> curve.gainToStep(Double.NaN));
+    }
+
     public static void main(String[] args) {
         List<TestCase> tests = new ArrayList<>();
         tests.add(new TestCase("assertTrue accepts true", () -> TestAssert.assertTrue(true)));
@@ -34,6 +111,13 @@ public final class CoreTestSuite {
                     () -> { throw new IllegalArgumentException("expected"); });
             TestAssert.assertEquals("expected", exception.getMessage());
         }));
+
+        tests.add(new TestCase("amplitude gain and dB conversions", CoreTestSuite::gainConversions));
+        tests.add(new TestCase("inclusive clamp ranges", CoreTestSuite::clampRanges));
+        tests.add(new TestCase("equal dB steps and exact slider round trips", CoreTestSuite::perceptualSteps));
+        tests.add(new TestCase("nearest audible step in dB", CoreTestSuite::nearestStep));
+        tests.add(new TestCase("single audible step", CoreTestSuite::singleAudibleStep));
+        tests.add(new TestCase("invalid curve inputs", CoreTestSuite::invalidCurveInputs));
 
         int failures = 0;
         for (TestCase test : tests) {
