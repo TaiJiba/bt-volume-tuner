@@ -155,6 +155,40 @@ public final class CoreTestSuite {
         TestAssert.assertThrows(IllegalArgumentException.class, () -> new GainRamp(-1.0, 0.5, 10, 1));
     }
 
+    private static void volumePresets() {
+        VolumePreset[] presets = VolumePreset.values();
+        TestAssert.assertTrue(presets.length > 0, "At least one volume preset must be defined");
+        for (int index = 0; index < presets.length; index++) {
+            VolumePreset preset = presets[index];
+            TestAssert.assertTrue(preset.getId() != null && !preset.getId().isEmpty(),
+                    "Preset id must not be empty");
+            TestAssert.assertTrue(preset.getDisplayNameKey() != null
+                            && !preset.getDisplayNameKey().isEmpty(),
+                    "Preset display name key must not be empty");
+            TestAssert.assertEquals(AudioMath.dbToLinear(preset.getAttenuationDb()),
+                    preset.getLinearGain(), 1e-9);
+            TestAssert.assertEquals(preset, VolumePreset.fromId(preset.getId()));
+            if (index > 0) {
+                TestAssert.assertTrue(presets[index - 1].getAttenuationDb()
+                                > preset.getAttenuationDb(),
+                        "Presets must be ordered from loudest to quietest");
+            }
+        }
+
+        TestAssert.assertEquals("normal", VolumePreset.NORMAL.getId());
+        TestAssert.assertEquals("quiet", VolumePreset.QUIET.getId());
+        TestAssert.assertEquals("night", VolumePreset.NIGHT.getId());
+        TestAssert.assertEquals("whisper", VolumePreset.WHISPER.getId());
+        TestAssert.assertEquals(0.0, VolumePreset.NORMAL.getAttenuationDb(), 0.0);
+        TestAssert.assertEquals(-12.0, VolumePreset.QUIET.getAttenuationDb(), 0.0);
+        TestAssert.assertEquals(-24.0, VolumePreset.NIGHT.getAttenuationDb(), 0.0);
+        TestAssert.assertEquals(-36.0, VolumePreset.WHISPER.getAttenuationDb(), 0.0);
+        TestAssert.assertThrows(IllegalArgumentException.class,
+                () -> VolumePreset.fromId("unknown"));
+        TestAssert.assertThrows(IllegalArgumentException.class,
+                () -> VolumePreset.fromId(null));
+    }
+
     public static void main(String[] args) {
         List<TestCase> tests = new ArrayList<>();
         tests.add(new TestCase("assertTrue accepts true", () -> TestAssert.assertTrue(true)));
@@ -175,6 +209,7 @@ public final class CoreTestSuite {
         tests.add(new TestCase("invalid curve inputs", CoreTestSuite::invalidCurveInputs));
         tests.add(new TestCase("equalizer millibel mapping", CoreTestSuite::equalizerLevelMapping));
         tests.add(new TestCase("monotonic gain ramps", CoreTestSuite::gainRamps));
+        tests.add(new TestCase("ordered night-listening volume presets", CoreTestSuite::volumePresets));
 
         int failures = 0;
         for (TestCase test : tests) {
