@@ -210,6 +210,7 @@ public final class CoreTestSuite {
         tests.add(new TestCase("equalizer millibel mapping", CoreTestSuite::equalizerLevelMapping));
         tests.add(new TestCase("monotonic gain ramps", CoreTestSuite::gainRamps));
         tests.add(new TestCase("ordered night-listening volume presets", CoreTestSuite::volumePresets));
+        tests.add(new TestCase("Bluetooth controller and profile codec", ControllerAndProfileTests::runAll));
 
         int failures = 0;
         for (TestCase test : tests) {
