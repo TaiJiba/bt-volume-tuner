@@ -124,14 +124,12 @@ public final class BluetoothAudioRouteMonitor implements AutoCloseable {
     }
 
     private static int bluetoothPriority(int type) {
-        return switch (type) {
-            case AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> 0;
-            case AudioDeviceInfo.TYPE_BLE_HEADSET -> 1;
-            case AudioDeviceInfo.TYPE_HEARING_AID -> 2;
-            case AudioDeviceInfo.TYPE_BLE_SPEAKER -> 3;
-            case AudioDeviceInfo.TYPE_BLE_BROADCAST -> 4;
-            default -> Integer.MAX_VALUE;
-        };
+        if (type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP) return 0;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && type == AudioDeviceInfo.TYPE_BLE_HEADSET) return 1;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && type == AudioDeviceInfo.TYPE_HEARING_AID) return 2;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && type == AudioDeviceInfo.TYPE_BLE_SPEAKER) return 3;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && type == AudioDeviceInfo.TYPE_BLE_BROADCAST) return 4;
+        return Integer.MAX_VALUE;
     }
 
     private void emit(AudioDeviceSnapshot snapshot) {

@@ -4,9 +4,12 @@ import android.media.audiofx.AudioEffect;
 import android.media.audiofx.DynamicsProcessing;
 import android.os.Build;
 
+import androidx.annotation.RequiresApi;
+
 import com.btvolumetuner.core.EngineCapability;
 
 /** Global-session DynamicsProcessing adapter that changes input gain only. */
+@RequiresApi(Build.VERSION_CODES.P)
 public final class DynamicsProcessingEngine implements AutoCloseable {
     private static final int OUTPUT_MIX_SESSION = 0;
 

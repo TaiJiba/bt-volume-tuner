@@ -184,7 +184,7 @@ public final class AdaptiveAudioEffectGateway implements AudioEffectGateway, Aut
             long elapsedMs = lastTickMs - startMs;
             double attenuationDb = AudioMath.linearToDb(ramp.valueAt(elapsedMs));
             try {
-                double appliedDb = dynamicsEngine != null
+                double appliedDb = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && dynamicsEngine != null)
                         ? dynamicsEngine.setAttenuationDb(attenuationDb)
                         : equalizerEngine.setAttenuationDb(attenuationDb);
                 currentGain = AudioMath.dbToLinear(appliedDb);
@@ -236,7 +236,9 @@ public final class AdaptiveAudioEffectGateway implements AudioEffectGateway, Aut
         }
         currentGain = 1.0;
         try {
-            if (dynamicsEngine != null) dynamicsEngine.detach();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && dynamicsEngine != null) {
+                dynamicsEngine.detach();
+            }
             if (equalizerEngine != null) equalizerEngine.detach();
         } catch (RuntimeException | LinkageError failure) {
             Log.w(TAG, "Unable to release audio effect cleanly", failure);

@@ -17,6 +17,8 @@ import android.os.SystemClock;
 import android.provider.Settings;
 import android.util.Log;
 
+import androidx.core.content.ContextCompat;
+
 import com.btvolumetuner.app.TunerRuntime;
 import com.btvolumetuner.app.VolumeTunerApp;
 import com.btvolumetuner.core.TunerState;
@@ -142,11 +144,7 @@ public final class VolumeTunerService extends Service {
             Log.w(TAG, "System volume settings are not observable", failure);
         }
         IntentFilter filter = new IntentFilter(VOLUME_CHANGED);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(volumeReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
-        } else {
-            registerReceiver(volumeReceiver, filter);
-        }
+        ContextCompat.registerReceiver(this, volumeReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED);
         receivingVolume = true;
         checkMusicVolume();
     }
